@@ -287,7 +287,8 @@ p{max-width:64ch;text-wrap:pretty}
 .diag-erro{color:#B4442E;font-size:14.5px;margin-top:10px}
 .lgpd{font-size:13.5px;color:var(--tinta-suave);margin-top:14px;line-height:1.5}
 .diag-nav{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:6px}
-.diag-nav #diagAvancar{margin-left:auto}
+.diag-nav #diagAvancar,.diag-nav #diagEnviar{margin-left:auto}
+#diagEnviar.desativado{opacity:.45}
 
 /* ---------- DÚVIDAS ---------- */
 .duvidas{background:var(--sup-2)}

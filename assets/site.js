@@ -510,47 +510,56 @@ function videoObra() {
 function diagnostico() {
   const form = $("#diag"); if (!form) return;
   const passos = $$(".diag-passo", form), total = passos.length;
-  const avancar = $("#diagAvancar"), voltar = $("#diagVoltar"), barra = $("#diagBarra"), contador = $("#diagContador"), erro = $("#diagErro");
+  const avancar = $("#diagAvancar"), enviar = $("#diagEnviar"), voltar = $("#diagVoltar");
+  const barra = $("#diagBarra"), contador = $("#diagContador"), erro = $("#diagErro");
   const nome = form.elements.nome;
   let i = 0, iniciou = false;
+  // ids estáveis para cada campo (o rascunho do formulário volta se a página recarregar)
+  $$("input", form).forEach((el, k) => { if (!el.id) el.id = `diag-${el.name}-${k}`; });
 
-  const respondido = (k) => {
-    if (k === total - 1) return nome.value.trim().length > 1;
-    return !!$("input:checked", passos[k]);
+  const respondido = (k) => k === total - 1 ? nome.value.trim().length > 1 : !!$("input:checked", passos[k]);
+  const mensagem = () => {
+    const d = Object.fromEntries(new FormData(form));
+    return `Olá! Sou ${(d.nome || "").trim()} e vim pelo site da Vitrúvia.\n\n` +
+      `• Quero: ${d.objetivo || "-"}\n• Terreno: ${d.terreno || "-"}\n• Projeto: ${d.projeto || "-"}\n• Região: ${d.regiao || "-"}\n• Quero começar: ${d.prazo || "-"}`;
+  };
+  const atualizarLink = () => {
+    const ok = respondido(total - 1);
+    enviar.href = ok ? linkZap(mensagem()) : "#";
+    enviar.setAttribute("aria-disabled", String(!ok));
+    enviar.classList.toggle("desativado", !ok);
   };
   const mostrar = (k, foco) => {
     i = k;
     passos.forEach((p, j) => { p.hidden = j !== k; });
+    const ultimo = k === total - 1;
     voltar.hidden = k === 0;
-    avancar.textContent = k === total - 1 ? "Abrir conversa no WhatsApp" : "Continuar";
-    avancar.disabled = k !== total - 1 && !respondido(k);
+    avancar.hidden = ultimo; enviar.hidden = !ultimo;
+    avancar.disabled = !respondido(k);
     barra.style.width = ((k + 1) / total * 100) + "%";
     contador.textContent = `Pergunta ${k + 1} de ${total}`;
-    if (foco) { const alvo = k === total - 1 ? nome : $("input:checked", passos[k]) || $("input", passos[k]); alvo && alvo.focus({ preventScroll: true }); }
+    if (ultimo) atualizarLink();
+    if (foco) { const alvo = ultimo ? nome : $("input:checked", passos[k]) || $("input", passos[k]); alvo && alvo.focus({ preventScroll: true }); }
   };
   form.addEventListener("change", (e) => {
     if (!iniciou) { iniciou = true; evento("diagnostico_inicio"); }
     if (e.target.type === "radio") {
       avancar.disabled = false;
-      if (i < total - 1) setTimeout(() => { if (respondido(i)) mostrar(i + 1, true); }, reduzMovimento ? 0 : 260);
+      const k = passos.indexOf(e.target.closest(".diag-passo"));
+      if (k === i && i < total - 1) setTimeout(() => { if (i === k && respondido(k)) mostrar(k + 1, true); }, reduzMovimento ? 0 : 260);
     }
   });
-  nome.addEventListener("input", () => { erro.hidden = true; });
+  nome.addEventListener("input", () => { erro.hidden = true; atualizarLink(); });
+  nome.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); enviar.click(); } });
   voltar.addEventListener("click", () => mostrar(Math.max(0, i - 1), true));
-  avancar.addEventListener("click", () => {
-    if (i < total - 1) { if (respondido(i)) mostrar(i + 1, true); return; }
-    enviar();
-  });
-  form.addEventListener("submit", (e) => { e.preventDefault(); if (i === total - 1) enviar(); });
-
-  function enviar() {
-    if (!respondido(total - 1)) { erro.hidden = false; nome.focus(); return; }
+  avancar.addEventListener("click", () => { if (respondido(i)) mostrar(i + 1, true); });
+  enviar.addEventListener("click", (e) => {
+    if (!respondido(total - 1)) { e.preventDefault(); erro.hidden = false; nome.focus(); return; }
+    enviar.href = linkZap(mensagem());
     const d = Object.fromEntries(new FormData(form));
-    const msg = `Olá! Sou ${d.nome.trim()} e vim pelo site da Vitrúvia.\n\n` +
-      `• Quero: ${d.objetivo}\n• Terreno: ${d.terreno}\n• Projeto: ${d.projeto}\n• Região: ${d.regiao}\n• Quero começar: ${d.prazo}`;
     evento("diagnostico_enviado", { objetivo: d.objetivo, regiao: d.regiao, prazo: d.prazo });
-    window.open(linkZap(msg), "_blank", "noopener");
-  }
+  });
+  form.addEventListener("submit", (e) => e.preventDefault());
   mostrar(0);
 }
 
